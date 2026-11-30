@@ -664,6 +664,11 @@
       <div class="bg-white border-b border-slate-200 px-3 sm:px-5 py-2 shrink-0">
         <div class="max-w-7xl mx-auto relative">
           <input type="search" id="poSearchInput" oninput="openPoListModal()" placeholder="🔍 Search by customer name or profile" class="w-full bg-slate-50 border border-slate-300 rounded-xl pl-3 pr-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:border-amber-500 focus:bg-white" />
+          <div class="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200 mt-1.5" id="poInvoiceFilterBtns">
+            <button type="button" data-inv="ALL" onclick="setPoInvoiceFilter('ALL')" class="py-1.5 text-xs font-bold rounded-lg">All</button>
+            <button type="button" data-inv="YES" onclick="setPoInvoiceFilter('YES')" class="py-1.5 text-xs font-bold rounded-lg">🧾 Invoiced</button>
+            <button type="button" data-inv="NO" onclick="setPoInvoiceFilter('NO')" class="py-1.5 text-xs font-bold rounded-lg">Not invoiced</button>
+          </div>
         </div>
       </div>
 
@@ -3686,7 +3691,14 @@
       // Search by milling profile
       var searchEl = document.getElementById('poSearchInput');
       var query = searchEl ? searchEl.value.trim().toLowerCase() : "";
+      // Invoiced filter buttons
+      document.querySelectorAll('#poInvoiceFilterBtns [data-inv]').forEach(function(b) {
+        var on = b.getAttribute('data-inv') === poInvoiceFilter;
+        b.className = 'py-1.5 text-xs font-bold rounded-lg ' + (on ? (poInvoiceFilter === 'ALL' ? 'bg-amber-500 text-white shadow' : 'bg-violet-600 text-white shadow') : 'text-slate-600');
+      });
       var shownPos = purchaseOrders.filter(function(po) {
+        if (poInvoiceFilter === 'YES' && !po.invoiced) return false;
+        if (poInvoiceFilter === 'NO' && po.invoiced) return false;
         if (!query) return true;
         if (((po.customer || "") + "").toLowerCase().indexOf(query) !== -1) return true;   // customer name
         return (po.items || []).some(function(it) {
@@ -3716,7 +3728,8 @@
 
       if (shownPos.length === 0) {
         list.innerHTML = "";
-        empty.innerText = query ? 'No purchase orders matching "' + searchEl.value.trim() + '" (customer name or profile).' : "No purchase orders found.";
+        var invTxt = poInvoiceFilter === 'YES' ? ' invoiced' : (poInvoiceFilter === 'NO' ? ' not-invoiced' : '');
+        empty.innerText = query ? 'No' + invTxt + ' purchase orders matching "' + searchEl.value.trim() + '" (customer name or profile).' : 'No' + invTxt + ' purchase orders found.';
         empty.classList.remove('hidden');
       } else {
         empty.classList.add('hidden');
@@ -3831,6 +3844,9 @@
       document.getElementById('poListModal').style.display = 'none';
       document.body.style.overflow = '';
     };
+
+    var poInvoiceFilter = 'ALL';   // PO list: ALL / YES (invoiced) / NO (not invoiced)
+    window.setPoInvoiceFilter = function(v) { poInvoiceFilter = v; openPoListModal(); };
 
     // Invoiced: asks first so it isn't pressed by accident; pressing again offers to undo
     var poPendingInvoiceId = null;
