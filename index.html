@@ -243,8 +243,26 @@
       <!-- Quick Width & Length Filter Card -->
       <div class="md:col-span-4 bg-white p-3 rounded-2xl border border-slate-200 flex flex-col justify-between shadow-sm space-y-2.5">
         
-        <!-- Width Section -->
+        <!-- Thickness Section -->
         <div>
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Thickness Filter</span>
+            <span id="activeThickLabel" class="text-xs font-mono font-bold text-amber-700">All Thicknesses</span>
+          </div>
+          <div class="grid grid-cols-8 gap-0.5 sm:gap-1 [&>button]:px-0" id="thickFilterContainer">
+            <button type="button" onclick="setThickFilter('ALL')" id="tb-ALL" class="py-1 text-xs font-bold rounded-lg bg-amber-500 text-white shadow">All</button>
+            <button type="button" onclick="setThickFilter('1')" id="tb-1" class="py-1 text-xs font-bold rounded-lg bg-slate-100 text-slate-700 hover:text-slate-900 border border-slate-200">1"</button>
+            <button type="button" onclick="setThickFilter('1.25')" id="tb-1_25" class="py-1 text-xs font-bold rounded-lg bg-slate-100 text-slate-700 hover:text-slate-900 border border-slate-200">1¼"</button>
+            <button type="button" onclick="setThickFilter('1.5')" id="tb-1_5" class="py-1 text-xs font-bold rounded-lg bg-slate-100 text-slate-700 hover:text-slate-900 border border-slate-200">1½"</button>
+            <button type="button" onclick="setThickFilter('2')" id="tb-2" class="py-1 text-xs font-bold rounded-lg bg-slate-100 text-slate-700 hover:text-slate-900 border border-slate-200">2"</button>
+            <button type="button" onclick="setThickFilter('2.5')" id="tb-2_5" class="py-1 text-xs font-bold rounded-lg bg-slate-100 text-slate-700 hover:text-slate-900 border border-slate-200">2½"</button>
+            <button type="button" onclick="setThickFilter('3')" id="tb-3" class="py-1 text-xs font-bold rounded-lg bg-slate-100 text-slate-700 hover:text-slate-900 border border-slate-200">3"</button>
+            <button type="button" onclick="setThickFilter('OTHER')" id="tb-OTHER" class="py-1 text-xs font-bold rounded-lg bg-slate-100 text-slate-700 hover:text-slate-900 border border-slate-200">Other</button>
+          </div>
+        </div>
+
+        <!-- Width Section -->
+        <div class="pt-2 border-t border-slate-100">
           <div class="flex items-center justify-between mb-1">
             <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Width Filter</span>
             <span id="activeWidthLabel" class="text-xs font-mono font-bold text-amber-700">All Widths</span>
@@ -1298,6 +1316,14 @@
 
     var currentStageFilter = "Rough";
     var currentWidthFilter = "ALL";
+    var currentThickFilter = "ALL";   // ALL, 1, 1.25, 1.5, 2, 2.5, 3 or OTHER
+    var THICK_STD = [1, 1.25, 1.5, 2, 2.5, 3];
+    function thickOk(item) {
+      if (currentThickFilter === 'ALL') return true;
+      var t = parseFloat(item.thickness) || 0;
+      if (currentThickFilter === 'OTHER') return THICK_STD.indexOf(t) === -1;
+      return t === parseFloat(currentThickFilter);
+    }
     var currentLengthFilter = "ALL";
     var currentGradeFilter = "ALL";
 
@@ -1708,6 +1734,7 @@
       var bits = [];
       var stageTitle = currentStageFilter === 'Rough' ? 'Rough' : (currentStageFilter === 'MILLED' ? 'Milled' : (currentStageFilter === 'ALL' ? 'All stock' : (currentStageFilter === 'OTHER' ? 'Other' : currentStageFilter)));
       bits.push(stageTitle);
+      if (currentThickFilter !== 'ALL') bits.push(currentThickFilter === 'OTHER' ? 'Other thickness' : currentThickFilter + '" thick');
       if (currentWidthFilter !== 'ALL') bits.push(currentWidthFilter === 'RW' ? 'RW' : 'Width ' + currentWidthFilter + '"');
       if (currentLengthFilter !== 'ALL') bits.push(currentLengthFilter === 'RL' ? 'RL' : 'Length ' + currentLengthFilter + "'");
       if (currentGradeFilter !== 'ALL') bits.push(PO_GRADE_NAMES[currentGradeFilter] || currentGradeFilter);
@@ -1801,6 +1828,7 @@
           if (currentStageFilter !== "OTHER" && s !== currentStageFilter) return false;
         }
 
+        if (!thickOk(item)) return false;
         if (currentWidthFilter !== 'ALL') {
           if (currentWidthFilter === 'RW' && item.width !== 0) return false;
           if (currentWidthFilter !== 'RW' && item.width !== parseFloat(currentWidthFilter)) return false;
@@ -1980,6 +2008,7 @@
           if (currentStageFilter !== "OTHER" && s !== currentStageFilter) return;
         }
 
+        if (!thickOk(item)) return;
         if (currentWidthFilter !== 'ALL') {
           if (currentWidthFilter === 'RW' && item.width !== 0) return;
           if (currentWidthFilter !== 'RW' && item.width !== parseFloat(currentWidthFilter)) return;
@@ -2052,6 +2081,17 @@
       document.getElementById('filterBtnAll').className = 'py-1 text-xs font-bold rounded-lg text-slate-600 hover:text-slate-900';
 
       document.getElementById('activeStageLabel').innerText = profile === 'OTHER' ? 'Custom Profiles' : profile;
+      renderInventory();
+    };
+
+    window.setThickFilter = function(t) {
+      currentThickFilter = t;
+      var names = { '1': '1"', '1.25': '1¼"', '1.5': '1½"', '2': '2"', '2.5': '2½"', '3': '3"' };
+      document.getElementById('activeThickLabel').innerText = t === 'ALL' ? 'All Thicknesses' : (t === 'OTHER' ? 'Other Thickness' : names[t] + ' Stock');
+      ["ALL", "1", "1.25", "1.5", "2", "2.5", "3", "OTHER"].forEach(function(val) {
+        var el = document.getElementById('tb-' + val.replace('.', '_'));
+        if (el) el.className = val === t ? 'py-1 text-xs font-bold rounded-lg bg-amber-500 text-white shadow' : 'py-1 text-xs font-bold rounded-lg bg-slate-100 text-slate-700 hover:text-slate-900 border border-slate-200';
+      });
       renderInventory();
     };
 
@@ -4147,6 +4187,7 @@
       closeStockLevels();
       if (slCompany !== activeCompany) switchCompanyView(slCompany);
       setStageFilter('Rough');
+      setThickFilter('1');   // the grid counts 1" stock
       setWidthFilter(String(w));
       setLengthFilter(String(l));
       setGradeFilter(slGrade);
