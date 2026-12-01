@@ -1364,12 +1364,18 @@
           db.collection('yard_inventory').onSnapshot(function(snap) {
             if (ind) ind.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-500 mr-1"></span> <span class="hidden md:inline">Live Cloud Sync</span><span class="md:hidden">Sync</span>';
             var cloudItems = [];
+            var seen = {};
             snap.forEach(function(doc){ 
               var d = doc.data();
+              if (d.id == null) d.id = doc.id;
+              if (seen[d.id]) return;   // same pack number twice: show it once
               if ((parseInt(d.pieces) || 0) > 0) {
+                seen[d.id] = 1;
+                cloudPackKeys[d.id] = doc.id;
+                d.pieces = parseInt(d.pieces) || 0;
                 if (!d.company) d.company = "C.I.M. MFG INC";
                 if (!d.dryingMethod) d.dryingMethod = "Kiln Dried";
-                if (migratePackGrade(d)) { try { db.collection('yard_inventory').doc(String(d.id)).set(d); } catch (e) {} }
+                if (migratePackGrade(d)) { try { db.collection('yard_inventory').doc(doc.id).set(d); } catch (e) {} }
                 cloudItems.push(d);
               }
             });
@@ -1403,18 +1409,33 @@
       }
     }
 
+    // Cloud record name for each pack (older records can be stored under a different name than the pack number)
+    var cloudPackKeys = {};
     function syncCloudItem(item) {
       if (db) {
         if (!item.company) item.company = "C.I.M. MFG INC";
         if (!item.dryingMethod) item.dryingMethod = "Kiln Dried";
-        db.collection('yard_inventory').doc(item.id).set(item, { merge: true }).catch(function(){});
+        try {
+          db.collection('yard_inventory').doc(cloudPackKeys[item.id] || String(item.id)).set(item, { merge: true }).catch(function(e){ alert("Couldn't save pack " + item.id + " to the cloud: " + e.message); });
+        } catch (e) { alert("Couldn't save pack " + item.id + ": " + e.message); }
       }
     }
 
+    // Removes a pack from the cloud: every record holding that pack number
     function removeCloudItem(id) {
-      if (db) {
-        db.collection('yard_inventory').doc(id).delete().catch(function(){});
-      }
+      if (!db) return;
+      var keys = [String(id)].concat(cloudPackKeys[id] && cloudPackKeys[id] !== String(id) ? [cloudPackKeys[id]] : []);
+      keys.forEach(function(k) {
+        try {
+          db.collection('yard_inventory').doc(k).delete().catch(function(e){ alert("Couldn't delete pack " + id + " from the cloud: " + e.message); });
+        } catch (e) {}
+      });
+      // and any other record that still carries this pack number
+      try {
+        db.collection('yard_inventory').where('id', '==', id).get().then(function(snap) {
+          snap.forEach(function(doc){ doc.ref.delete().catch(function(){}); });
+        }).catch(function(){});
+      } catch (e) {}
     }
 
     function syncCloudPo(po) {
@@ -2397,6 +2418,16 @@
 
       var p = parseInt(document.getElementById('drawerPieces').value);
       var saveBfOnly = (parseFloat(document.getElementById('drawerWidth').value) === 0 || parseFloat(document.getElementById('drawerLength').value) === 0);
+      var zeroId = document.getElementById('drawerEditId').value.trim();
+      if (zeroId && p === 0) {   // used up: take it off the stock list
+        if (!confirm('0 ' + (saveBfOnly ? 'BF' : 'pieces') + ' left — take pack ' + zeroId + ' off the stock list?')) return;
+        inventory = inventory.filter(function(i){ return i.id !== zeroId; });
+        localStorage.setItem('timbertrack_inventory', JSON.stringify(inventory));
+        closeEntryDrawer();
+        renderInventory();
+        removeCloudItem(zeroId);
+        return;
+      }
       if (isNaN(p) || p <= 0) { alert(saveBfOnly ? "Enter the pack's board feet (whole number)." : "Enter a valid piece count"); return; }
 
       var selectedStage = document.getElementById('drawerStageSelect').value;
@@ -2481,6 +2512,7 @@
       if (editId) {
         var idx = inventory.findIndex(function(i){ return i.id === editId; });
         if (idx !== -1) inventory[idx] = pack;
+        if (pack.id !== editId) { removeCloudItem(editId); delete cloudPackKeys[editId]; }   // pack number changed: drop the old record
       } else {
         inventory.unshift(pack);
       }
@@ -2624,11 +2656,12 @@
     };
     window.confirmExecuteDelete = function() {
       if (!itemPendingDeletionId) return;
-      inventory = inventory.filter(function(i){ return i.id !== itemPendingDeletionId; });
-      removeCloudItem(itemPendingDeletionId);
+      var delId = itemPendingDeletionId;
+      inventory = inventory.filter(function(i){ return i.id !== delId; });
       localStorage.setItem('timbertrack_inventory', JSON.stringify(inventory));
       closeDeleteModal();
       renderInventory();
+      removeCloudItem(delId);
     };
 
     // Size table for the tag of a mixed pack
@@ -3624,6 +3657,7 @@
           var pack = inventory.find(function(item){ return item.id === packId; });
           if (!pack) continue;
 
+          pack.pieces = parseInt(pack.pieces) || 0;
           if (pcsNeeded > pack.pieces) {
             alert("Error: Pack " + pack.id + " only has " + pack.pieces + " " + qtyUnit(pack) + " available.");
             return;
