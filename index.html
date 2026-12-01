@@ -1685,7 +1685,7 @@
         var pcs = (po.items || []).reduce(function(a, it){ return a + (it.packId === item.id ? (parseInt(it.pieces) || 0) : 0); }, 0);
         return '<div class="flex items-stretch gap-1">' +
           '<button type="button" onclick="viewPo(\'' + po.id + '\')" class="flex-1 min-w-0 text-left px-2 py-1 rounded bg-white/80 border border-amber-400 text-[0.6875rem] font-bold text-slate-800">📋 <span class="font-mono text-sky-800">' + po.id + '</span> • ' + (po.customer || '') + ' • ' + pcs + ' ' + qtyUnit(item) + ' taken</button>' +
-          (pos.length > 1 ? '<button type="button" onclick="markPoTagUpdated(\'' + item.id + '\',\'' + po.id + '\')" title="Tag updated for this PO" class="shrink-0 px-1.5 rounded bg-amber-600 hover:bg-amber-700 text-white text-[0.6875rem] font-bold">✓ Done</button>' : '') +
+          (pos.length > 1 ? '<button type="button" onclick="markPoTagUpdated(\'' + jsq(item.id) + '\',\'' + po.id + '\')" title="Tag updated for this PO" class="shrink-0 px-1.5 rounded bg-amber-600 hover:bg-amber-700 text-white text-[0.6875rem] font-bold">✓ Done</button>' : '') +
         '</div>';
       }).join('') + '</div>';
     }
@@ -1697,6 +1697,10 @@
       return '<div class="mt-0.5 inline-block px-1.5 py-0.5 rounded bg-sky-50 border border-sky-200 text-[0.625rem] font-bold text-sky-800 leading-tight">📦 Mixed pack ' + item.mixOf +
         (others.length ? '<div class="font-semibold text-slate-600">also: ' + others.map(function(m){ return packDims(m).replace(/ /g, '') + ' ' + m.pieces + ' ' + qtyUnit(m); }).join(', ') + '</div>' : '') + '</div>';
     }
+
+    // Pack numbers can contain quote marks (e.g. 1.5"): make them safe inside buttons and lists
+    function jsq(v) { return String(v == null ? '' : v).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;').replace(/</g, '&lt;'); }
+    function escAttr(v) { return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;'); }
 
     // ---- Print / share the inventory list exactly as it's filtered on screen
     var lastShownInventory = [];
@@ -1883,14 +1887,14 @@
                 '<div class="mt-2 p-2 rounded-lg bg-amber-200/90 border border-amber-400 text-amber-900 text-xs font-bold flex flex-wrap items-center justify-between gap-2 shadow-sm max-w-[13rem]">' +
                   '<span>⚠️ Partial pull: <strong>' + totalPieces + ' ' + unit + ' left</strong>. Update bundle tag!</span>' +
                   partialPoHtml(item) +
-                  '<button type="button" onclick="markTagUpdated(\'' + item.id + '\')" class="px-2.5 py-1 bg-amber-600 hover:bg-amber-700 text-white rounded text-[0.6875rem] font-bold shrink-0 shadow-sm">✓ Tag Updated' + (partialPosFor(item).length > 1 ? ' (all)' : '') + '</button>' +
+                  '<button type="button" onclick="markTagUpdated(\'' + jsq(item.id) + '\')" class="px-2.5 py-1 bg-amber-600 hover:bg-amber-700 text-white rounded text-[0.6875rem] font-bold shrink-0 shadow-sm">✓ Tag Updated' + (partialPosFor(item).length > 1 ? ' (all)' : '') + '</button>' +
                 '</div>'
               : '') +
             '</td>' +
 
             '<td class="py-2.5 px-2 sm:px-3 align-top">' +
               '<div class="' + (isBfOnly(item) ? 'flex flex-col items-start' : 'flex items-center space-x-1.5') + '">' +
-                '<input type="number" value="' + totalPieces + '" onchange="updatePieces(\'' + item.id + '\', this.value)" inputmode="numeric" class="' + (isBfOnly(item) ? 'w-14' : 'w-12') + ' bg-white border border-slate-300 rounded-lg px-1 py-1 text-center font-mono font-bold text-slate-900 text-xs shadow-sm focus:border-amber-500 focus:outline-none" />' +
+                '<input type="number" value="' + totalPieces + '" onchange="updatePieces(\'' + jsq(item.id) + '\', this.value)" inputmode="numeric" class="' + (isBfOnly(item) ? 'w-14' : 'w-12') + ' bg-white border border-slate-300 rounded-lg px-1 py-1 text-center font-mono font-bold text-slate-900 text-xs shadow-sm focus:border-amber-500 focus:outline-none" />' +
                 (isBfOnly(item) ? '<span class="text-[0.6875rem] text-amber-700 font-mono font-bold mt-0.5">BF</span>' : '<span class="hidden sm:inline text-xs text-slate-500 font-mono">pcs</span>') +
               '</div>' +
               (isPending ? '<div class="text-[0.6875rem] text-emerald-700 font-mono font-bold mt-1">' + leftPieces + ' ' + unit + ' available</div>' : '') +
@@ -1918,19 +1922,19 @@
             '</td>' +
 
             '<td class="py-2.5 px-2 sm:px-3 align-top min-w-[170px]">' +
-              '<button type="button" onclick="toggleStatus(\'' + item.id + '\')" class="px-2 py-0.5 rounded text-xs font-bold uppercase transition ' + (isPending ? 'bg-rose-600 text-white shadow' : 'bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-300') + '">' +
+              '<button type="button" onclick="toggleStatus(\'' + jsq(item.id) + '\')" class="px-2 py-0.5 rounded text-xs font-bold uppercase transition ' + (isPending ? 'bg-rose-600 text-white shadow' : 'bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-300') + '">' +
                 (isPending ? 'Pending Order' : 'In Stock') +
               '</button>' +
               (isPending ? 
                 '<div class="mt-2 space-y-1.5 p-2 rounded-lg bg-rose-50 border border-rose-200 text-xs shadow-sm">' +
                   '<div>' +
                     '<label class="block text-[0.625rem] uppercase font-bold text-rose-800 tracking-wider">Pending Customer:</label>' +
-                    '<input type="text" value="' + (item.customer || '') + '" oninput="updateCustomer(\'' + item.id + '\', this.value)" placeholder="Customer name..." class="w-full bg-white border border-rose-300 rounded px-2 py-1 text-xs text-slate-900 focus:outline-none focus:border-rose-500" />' +
+                    '<input type="text" value="' + (item.customer || '') + '" oninput="updateCustomer(\'' + jsq(item.id) + '\', this.value)" placeholder="Customer name..." class="w-full bg-white border border-rose-300 rounded px-2 py-1 text-xs text-slate-900 focus:outline-none focus:border-rose-500" />' +
                   '</div>' +
                   '<div>' +
                     '<label class="block text-[0.625rem] uppercase font-bold text-rose-800 tracking-wider">' + (isBfOnly(item) ? 'BF On Hold:' : 'Pieces On Hold:') + '</label>' +
                     '<div class="flex items-center space-x-1">' +
-                      '<input type="number" value="' + heldPieces + '" onchange="updatePendingPieces(\'' + item.id + '\', this.value)" class="w-18 bg-white border border-rose-300 rounded px-2 py-0.5 text-xs font-mono font-bold text-slate-900 focus:outline-none focus:border-rose-500" />' +
+                      '<input type="number" value="' + heldPieces + '" onchange="updatePendingPieces(\'' + jsq(item.id) + '\', this.value)" class="w-18 bg-white border border-rose-300 rounded px-2 py-0.5 text-xs font-mono font-bold text-slate-900 focus:outline-none focus:border-rose-500" />' +
                       '<span class="text-xs text-slate-500">' + unit + '</span>' +
                     '</div>' +
                   '</div>' +
@@ -1943,9 +1947,9 @@
             '</td>' +
 
             '<td class="py-2.5 px-2 sm:px-3 align-top text-right space-x-1 whitespace-nowrap">' +
-              '<button type="button" onclick="previewTag(\'' + item.id + '\')" title="Print Tag" class="px-2.5 py-1 bg-slate-100 hover:bg-amber-500 hover:text-white text-slate-600 rounded-lg text-xs transition border border-slate-300">🏷️</button>' +
-              '<button type="button" onclick="openEditDrawer(\'' + item.id + '\')" title="Edit" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-lg text-xs transition border border-slate-300">✏️</button>' +
-              '<button type="button" onclick="promptDelete(\'' + item.id + '\')" title="Delete" class="px-2.5 py-1 bg-slate-100 hover:bg-rose-600 text-slate-500 hover:text-white rounded-lg text-xs transition border border-slate-300">🗑️</button>' +
+              '<button type="button" onclick="previewTag(\'' + jsq(item.id) + '\')" title="Print Tag" class="px-2.5 py-1 bg-slate-100 hover:bg-amber-500 hover:text-white text-slate-600 rounded-lg text-xs transition border border-slate-300">🏷️</button>' +
+              '<button type="button" onclick="openEditDrawer(\'' + jsq(item.id) + '\')" title="Edit" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-lg text-xs transition border border-slate-300">✏️</button>' +
+              '<button type="button" onclick="promptDelete(\'' + jsq(item.id) + '\')" title="Delete" class="px-2.5 py-1 bg-slate-100 hover:bg-rose-600 text-slate-500 hover:text-white rounded-lg text-xs transition border border-slate-300">🗑️</button>' +
             '</td>' +
           '</tr>';
         }).join('');
@@ -3039,7 +3043,7 @@
           row.querySelector('.po-cust-width').value = it.width;
           row.querySelector('.po-cust-len').value = it.length;
         } else {
-          if (!select.querySelector('option[value="' + it.packId + '"]')) select.insertAdjacentHTML('beforeend', '<option value="' + it.packId + '">' + it.packId + '</option>');
+          if (!Array.prototype.some.call(select.options, function(o){ return o.value === it.packId; })) { var opt = document.createElement('option'); opt.value = it.packId; opt.textContent = it.packId; select.appendChild(opt); }
           select.value = it.packId;
           if (it.bfOnly) row.querySelector('.po-qty-label').innerText = 'BF Needed:';
         }
@@ -3138,7 +3142,7 @@
         var displayStage = getDisplayStage(item);
         var coBadge = item.company === "Crosshill Sawmill" ? "[Crosshill] " : "[CIM] ";
         var dryingPill = item.dryingMethod === "Air Dried" ? "[AD] " : "[KD] ";
-        return '<option value="' + item.id + '">' + coBadge + dryingPill + item.id + ' — ' + dim + ' (' + displayStage + ', ' + item.grade + ') [' + Math.max(0, item.pieces) + ' ' + qtyUnit(item) + (item._shared ? ' left after other lines' : ' avail') + ']</option>';
+        return '<option value="' + escAttr(item.id) + '">' + coBadge + dryingPill + item.id + ' — ' + dim + ' (' + displayStage + ', ' + item.grade + ') [' + Math.max(0, item.pieces) + ' ' + qtyUnit(item) + (item._shared ? ' left after other lines' : ' avail') + ']</option>';
       }).join('');
       buildPoPackOptions.lastCount = count;
       return html;
