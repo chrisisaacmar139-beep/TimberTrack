@@ -89,7 +89,9 @@
       }
       body.print-po > *:not(#printablePoContainer),
       body.print-tag > *:not(#printableTagContainer),
-      body.print-ship > *:not(#printableShipContainer) { display: none !important; }
+      body.print-ship > *:not(#printableShipContainer),
+      body.print-inv > *:not(#printableInvContainer) { display: none !important; }
+      body.print-inv > #printableInvContainer,
       body.print-po > #printablePoContainer,
       body.print-tag > #printableTagContainer,
       body.print-ship > #printableShipContainer { display: block !important; }
@@ -321,7 +323,11 @@
           <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
           <h2 class="text-xs sm:text-sm font-bold tracking-wide text-slate-900 uppercase" id="inventoryTableHeading">C.I.M. MFG INC — Rough Stock</h2>
         </div>
-        <input type="text" id="searchInput" oninput="handleSearch(this.value)" placeholder="Search packs, grade, stage, drying, notes..." class="w-full sm:w-64 bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-amber-500" />
+        <div class="flex items-center gap-1.5 w-full sm:w-auto">
+          <input type="text" id="searchInput" oninput="handleSearch(this.value)" placeholder="Search packs, grade, stage, drying, notes..." class="flex-1 min-w-0 sm:w-64 bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-amber-500" />
+          <button type="button" onclick="printInventoryList()" title="Print this list" class="shrink-0 px-2.5 py-1.5 rounded-xl bg-white border border-slate-300 text-xs font-bold text-slate-700 active:scale-95">🖨️ <span class="hidden sm:inline">Print</span></button>
+          <button type="button" onclick="shareInventoryList()" title="Share this list" class="shrink-0 px-2.5 py-1.5 rounded-xl bg-white border border-slate-300 text-xs font-bold text-slate-700 active:scale-95">📤 <span class="hidden sm:inline">Share</span></button>
+        </div>
       </div>
 
       <div class="overflow-x-auto">
@@ -870,6 +876,7 @@
     </div>
   </div>
   <div id="printableShipContainer" class="hidden"></div>
+  <div id="printableInvContainer" class="hidden"></div>
 
   <!-- COMPLETE SETTINGS MODAL -->
   <div id="settingsModal">
@@ -1180,8 +1187,8 @@
   <script>
     // Print just the PO or just the tag
     window.printOnly = function(kind) {
-      document.body.classList.remove('print-po', 'print-tag', 'print-ship');
-      document.body.classList.add(kind === 'tag' ? 'print-tag' : (kind === 'ship' ? 'print-ship' : 'print-po'));
+      document.body.classList.remove('print-po', 'print-tag', 'print-ship', 'print-inv');
+      document.body.classList.add(kind === 'tag' ? 'print-tag' : (kind === 'ship' ? 'print-ship' : (kind === 'inv' ? 'print-inv' : 'print-po')));
       window.print();
     };
     // On Android, print() returns (and 'afterprint' fires) before the page is
@@ -1670,6 +1677,79 @@
         (others.length ? '<div class="font-semibold text-slate-600">also: ' + others.map(function(m){ return packDims(m).replace(/ /g, '') + ' ' + m.pieces + ' ' + qtyUnit(m); }).join(', ') + '</div>' : '') + '</div>';
     }
 
+    // ---- Print / share the inventory list exactly as it's filtered on screen
+    var lastShownInventory = [];
+    function invFilterText() {
+      var bits = [];
+      var stageTitle = currentStageFilter === 'Rough' ? 'Rough' : (currentStageFilter === 'MILLED' ? 'Milled' : (currentStageFilter === 'ALL' ? 'All stock' : (currentStageFilter === 'OTHER' ? 'Other' : currentStageFilter)));
+      bits.push(stageTitle);
+      if (currentWidthFilter !== 'ALL') bits.push(currentWidthFilter === 'RW' ? 'RW' : 'Width ' + currentWidthFilter + '"');
+      if (currentLengthFilter !== 'ALL') bits.push(currentLengthFilter === 'RL' ? 'RL' : 'Length ' + currentLengthFilter + "'");
+      if (currentGradeFilter !== 'ALL') bits.push(PO_GRADE_NAMES[currentGradeFilter] || currentGradeFilter);
+      if (searchQuery.trim()) bits.push('"' + searchQuery.trim() + '"');
+      return bits.join(' • ');
+    }
+    function invRow(item) {
+      var held = parseInt(item.pendingPieces) || 0;
+      return {
+        id: item.id,
+        size: packDims(item).replace(/ × /g, '×'),
+        what: (item.stage === 'Other' ? (item.stageDetail || 'Other') : getDisplayStage(item)) + ' • ' + (item.grade || '') + ' • ' + (item.dryingMethod === 'Air Dried' ? 'AD' : 'KD'),
+        species: item.species || '',
+        qty: isBfOnly(item) ? '—' : (parseInt(item.pieces) || 0) + ' pcs' + (held ? ' (' + held + ' on hold)' : ''),
+        bf: getPackBF(item, item.pieces),
+        loc: item.location || '',
+        mix: item.mixOf ? 'Mixed pack ' + item.mixOf : ''
+      };
+    }
+    window.printInventoryList = function() {
+      var rows = lastShownInventory.map(invRow);
+      if (!rows.length) { alert('Nothing in the list to print. Change the filters first.'); return; }
+      var totPcs = lastShownInventory.reduce(function(a, i){ return a + (isBfOnly(i) ? 0 : (parseInt(i.pieces) || 0)); }, 0);
+      var totBF = rows.reduce(function(a, r){ return a + r.bf; }, 0);
+      var th = 'style="text-align:left;padding:5px 6px;border-bottom:2px solid #000;font-size:11px;text-transform:uppercase;"';
+      var td = 'style="padding:5px 6px;border-bottom:1px solid #ccc;font-size:12px;vertical-align:top;"';
+      document.getElementById('printableInvContainer').innerHTML =
+        '<div style="font-family:Arial,sans-serif;color:#000;background:#fff;padding:0.2in;">' +
+          '<div style="display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid #000;padding-bottom:6px;margin-bottom:8px;">' +
+            '<div><div style="font-size:20px;font-weight:900;">' + activeCompany + ' — Inventory</div>' +
+            '<div style="font-size:12px;font-weight:bold;">' + invFilterText() + '</div></div>' +
+            '<div style="font-size:12px;text-align:right;">' + localToday() + '<br>' + rows.length + ' pack' + (rows.length === 1 ? '' : 's') + '</div>' +
+          '</div>' +
+          '<table style="width:100%;border-collapse:collapse;">' +
+            '<thead><tr><th ' + th + '>Pack</th><th ' + th + '>Size</th><th ' + th + '>Stock</th><th ' + th + '>Species</th><th ' + th.replace('left','right') + '>Qty</th><th ' + th.replace('left','right') + '>BF</th><th ' + th + '>Location</th></tr></thead><tbody>' +
+            rows.map(function(r) {
+              return '<tr style="page-break-inside:avoid;"><td ' + td + '><b style="font-family:monospace;">' + r.id + '</b>' + (r.mix ? '<div style="font-size:10px;">' + r.mix + '</div>' : '') + '</td>' +
+                '<td ' + td + '><b style="font-family:monospace;white-space:nowrap;">' + r.size + '</b></td><td ' + td + '>' + r.what + '</td><td ' + td + '>' + r.species + '</td>' +
+                '<td ' + td.replace('vertical-align:top;','vertical-align:top;text-align:right;font-family:monospace;font-weight:bold;') + '>' + r.qty + '</td>' +
+                '<td ' + td.replace('vertical-align:top;','vertical-align:top;text-align:right;font-family:monospace;') + '>' + r.bf.toFixed(1) + '</td><td ' + td + '>' + r.loc + '</td></tr>';
+            }).join('') +
+            '</tbody><tfoot><tr><td colspan="4" style="padding:6px;font-weight:900;border-top:2px solid #000;">TOTAL</td>' +
+            '<td style="padding:6px;text-align:right;font-family:monospace;font-weight:900;border-top:2px solid #000;">' + totPcs + ' pcs</td>' +
+            '<td style="padding:6px;text-align:right;font-family:monospace;font-weight:900;border-top:2px solid #000;">' + totBF.toFixed(1) + '</td><td style="border-top:2px solid #000;"></td></tr></tfoot>' +
+          '</table>' +
+        '</div>';
+      printOnly('inv');
+    };
+    window.shareInventoryList = function() {
+      var rows = lastShownInventory.map(invRow);
+      if (!rows.length) { alert('Nothing in the list to share. Change the filters first.'); return; }
+      var totPcs = lastShownInventory.reduce(function(a, i){ return a + (isBfOnly(i) ? 0 : (parseInt(i.pieces) || 0)); }, 0);
+      var totBF = rows.reduce(function(a, r){ return a + r.bf; }, 0);
+      var text = activeCompany + ' — Inventory ' + localToday() + '\n' + invFilterText() + '\n\n' +
+        rows.map(function(r) {
+          return r.id + ' • ' + r.size + ' • ' + r.what + ' • ' + r.qty + ' • ' + r.bf.toFixed(0) + ' BF' + (r.loc ? ' • ' + r.loc : '');
+        }).join('\n') +
+        '\n\nTotal: ' + rows.length + ' pack' + (rows.length === 1 ? '' : 's') + ' • ' + totPcs + ' pcs • ' + totBF.toFixed(0) + ' BF';
+      if (navigator.share) {
+        navigator.share({ title: activeCompany + ' inventory', text: text }).catch(function(){});
+      } else if (navigator.clipboard) {
+        navigator.clipboard.writeText(text).then(function(){ alert('Inventory list copied — paste it into a text or email.'); }, function(){ prompt('Copy this list:', text); });
+      } else {
+        prompt('Copy this list:', text);
+      }
+    };
+
     function renderInventory() {
       var tbody = document.getElementById('inventoryTableBody');
       var empty = document.getElementById('emptyInventoryState');
@@ -1717,6 +1797,7 @@
       });
 
       var sorted = sortInventoryPacks(filtered);
+      lastShownInventory = sorted;
 
       if (sorted.length === 0) {
         tbody.innerHTML = '';
