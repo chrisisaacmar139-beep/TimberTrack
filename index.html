@@ -65,7 +65,7 @@
       z-index: 9998;
       background-color: #f1f5f9;
     }
-    #settingsModal, #deleteConfirmModal, #poDeleteConfirmModal, #poDoneConfirmModal, #poInvoiceConfirmModal, #tagPreviewModal, #poPrintModal {
+    #settingsModal, #deleteConfirmModal, #poDeleteConfirmModal, #poDoneConfirmModal, #poInvoiceConfirmModal, #invShareModal, #tagPreviewModal, #poPrintModal {
       display: none;
       position: fixed;
       inset: 0;
@@ -345,7 +345,7 @@
         <div class="flex items-center gap-1.5 w-full sm:w-auto">
           <input type="text" id="searchInput" oninput="handleSearch(this.value)" placeholder="Search packs, grade, stage, drying, notes..." class="flex-1 min-w-0 sm:w-64 bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-amber-500" />
           <button type="button" onclick="printInventoryList()" title="Print this list" class="shrink-0 px-2.5 py-1.5 rounded-xl bg-white border border-slate-300 text-xs font-bold text-slate-700 active:scale-95">🖨️ <span class="hidden sm:inline">Print</span></button>
-          <button type="button" onclick="shareInventoryList()" title="Share this list" class="shrink-0 px-2.5 py-1.5 rounded-xl bg-white border border-slate-300 text-xs font-bold text-slate-700 active:scale-95">📤 <span class="hidden sm:inline">Share</span></button>
+          <button type="button" onclick="openShareChoice()" title="Share this list" class="shrink-0 px-2.5 py-1.5 rounded-xl bg-white border border-slate-300 text-xs font-bold text-slate-700 active:scale-95">📤 <span class="hidden sm:inline">Share</span></button>
         </div>
       </div>
 
@@ -781,6 +781,16 @@
         <button type="button" onclick="closePoDoneModal()" class="flex-1 py-2 bg-slate-100 text-slate-600 font-bold rounded-xl text-xs hover:bg-slate-200">Cancel</button>
         <button type="button" onclick="confirmPoDone()" class="flex-1 py-2 bg-emerald-600 text-white font-bold rounded-xl text-xs hover:bg-emerald-700 shadow-md">✓ Yes, it's done</button>
       </div>
+    </div>
+  </div>
+
+  <div id="invShareModal">
+    <div class="bg-white border border-slate-200 rounded-2xl max-w-sm w-full p-5 space-y-3 shadow-xl">
+      <h4 class="text-sm font-bold text-slate-900 uppercase">📤 Share inventory list</h4>
+      <p class="text-xs text-slate-600" id="invShareCount"></p>
+      <button type="button" onclick="shareInventoryPdf()" class="w-full py-3 bg-amber-500 hover:bg-amber-600 text-white font-black rounded-xl text-sm shadow">📄 Share as PDF</button>
+      <button type="button" onclick="shareInventoryList()" class="w-full py-2.5 bg-slate-100 border border-slate-300 text-slate-700 font-bold rounded-xl text-sm">💬 Share as text</button>
+      <button type="button" onclick="closeShareChoice()" class="w-full py-2 text-slate-500 font-bold text-xs">Cancel</button>
     </div>
   </div>
 
@@ -1790,7 +1800,142 @@
         '</div>';
       printOnly('inv');
     };
+    // ---- Inventory list as a PDF (built right here, no internet needed)
+    // A small PDF writer: landscape Letter pages, Helvetica, a table with the header on every page.
+    function pdfBytesFromText(str) {
+      var map = { '×': 0xD7, '½': 0xBD, '¼': 0xBC, '¾': 0xBE, '—': 0x97, '–': 0x96, '•': 0x95, '‘': 0x91, '’': 0x92, '“': 0x93, '”': 0x94, 'é': 0xE9 };
+      var out = '';
+      for (var i = 0; i < str.length; i++) {
+        var ch = str[i], c = str.charCodeAt(i);
+        if (map[ch] != null) c = map[ch];
+        else if (c > 255) c = 0x3F;   // ?
+        out += String.fromCharCode(c);
+      }
+      return out;
+    }
+    function pdfEsc(s) { return pdfBytesFromText(String(s)).replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)'); }
+    // Helvetica character widths (1/1000 em) for lining up right-aligned numbers; good enough for the rest
+    var HELV_W = { ' ': 278, '.': 278, ',': 278, '(': 333, ')': 333, '"': 355, "'": 191, '×': 584, '-': 333, '/': 278, ':': 278 };
+    function pdfTextW(s, size, bold) {
+      var w = 0;
+      for (var i = 0; i < s.length; i++) {
+        var ch = s[i];
+        w += HELV_W[ch] != null ? HELV_W[ch] : (/[0-9]/.test(ch) ? 556 : (/[A-Z]/.test(ch) ? 667 : (/[ijlft]/.test(ch) ? 260 : (/[mw]/.test(ch) ? 833 : 540))));
+      }
+      return w * size / 1000 * (bold ? 1.06 : 1);
+    }
+    function pdfFit(s, maxW, size, bold) {
+      s = String(s || '');
+      if (pdfTextW(s, size, bold) <= maxW) return s;
+      while (s.length > 1 && pdfTextW(s + '…', size, bold) > maxW) s = s.slice(0, -1);
+      return s + '...';
+    }
+    function buildInventoryPdf() {
+      var rows = lastShownInventory.map(invRow);
+      var totPcs = lastShownInventory.reduce(function(a, i){ return a + (isBfOnly(i) ? 0 : (parseInt(i.pieces) || 0)); }, 0);
+      var totBF = rows.reduce(function(a, r){ return a + r.bf; }, 0);
+      var W = 792, H = 612, M = 36;
+      var cols = [   // x, width, title, align
+        { k: 'id', w: 80, t: 'Pack' }, { k: 'size', w: 86, t: 'Size' }, { k: 'what', w: 170, t: 'Stock' },
+        { k: 'species', w: 104, t: 'Species' }, { k: 'qty', w: 100, t: 'Qty', r: 1 }, { k: 'bf', w: 52, t: 'BF', r: 1 }, { k: 'loc', w: 128, t: 'Location' }
+      ];
+      var x = M; cols.forEach(function(c){ c.x = x; x += c.w; });
+      var pages = [], ops = [], y = 0, pageNo = 0;
+      var text = function(s, x, y, size, bold) { ops.push('BT /' + (bold ? 'F2' : 'F1') + ' ' + size + ' Tf ' + x.toFixed(1) + ' ' + y.toFixed(1) + ' Td (' + pdfEsc(s) + ') Tj ET'); };
+      var line = function(x1, y1, x2, y2, w, gray) { ops.push((gray != null ? gray + ' G ' : '0 G ') + w + ' w ' + x1 + ' ' + y1 + ' m ' + x2 + ' ' + y2 + ' l S'); };
+      var cell = function(c, s, yy, size, bold) {
+        s = pdfFit(s, c.w - 6, size, bold);
+        text(s, c.r ? c.x + c.w - 4 - pdfTextW(s, size, bold) : c.x + 2, yy, size, bold);
+      };
+      function newPage() {
+        if (ops.length) pages.push(ops);
+        ops = []; pageNo++;
+        y = H - M;
+        if (pageNo === 1) {
+          text(activeCompany + ' — Inventory', M, y - 14, 16, true);
+          text(invFilterText(), M, y - 30, 10, true);
+          var right = localToday() + '   •   ' + rows.length + ' pack' + (rows.length === 1 ? '' : 's');
+          text(right, W - M - pdfTextW(right, 10, false), y - 14, 10, false);
+          y -= 40;
+          line(M, y, W - M, y, 2);
+          y -= 6;
+        }
+        y -= 12;
+        cols.forEach(function(c){ cell(c, c.t.toUpperCase(), y, 8, true); });
+        y -= 5; line(M, y, W - M, y, 1);
+      }
+      newPage();
+      rows.forEach(function(r) {
+        var tall = r.mix ? 24 : 16;
+        if (y - tall < M + 30) newPage();
+        y -= 12;
+        cols.forEach(function(c) {
+          var v = c.k === 'bf' ? r.bf.toFixed(1) : r[c.k];
+          cell(c, v, y, 9, c.k === 'id' || c.k === 'size' || c.k === 'qty');
+        });
+        if (r.mix) { y -= 9; cell(cols[0], r.mix, y, 7, false); }
+        y -= 4; line(M, y, W - M, y, 0.5, 0.75);
+      });
+      if (y < M + 40) newPage();
+      y -= 4; line(M, y, W - M, y, 1.5);
+      y -= 13;
+      text('TOTAL', cols[0].x + 2, y, 10, true);
+      cell(cols[4], totPcs + ' pcs', y, 10, true);
+      cell(cols[5], totBF.toFixed(1), y, 10, true);
+      pages.push(ops);
+
+      // assemble the file
+      var objs = [];
+      objs[1] = '<< /Type /Catalog /Pages 2 0 R >>';
+      objs[3] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
+      objs[4] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
+      var kids = [];
+      pages.forEach(function(pOps, i) {
+        var n = pages.length;
+        pOps.push('BT /F1 8 Tf ' + (W - M - 40) + ' ' + (M - 16) + ' Td (' + pdfEsc('Page ' + (i + 1) + ' of ' + n) + ') Tj ET');
+        var stream = pOps.join('\n');
+        var pageObj = objs.length < 5 ? 5 : objs.length;
+        objs[pageObj] = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + W + ' ' + H + '] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ' + (pageObj + 1) + ' 0 R >>';
+        objs[pageObj + 1] = '<< /Length ' + stream.length + ' >>\nstream\n' + stream + '\nendstream';
+        kids.push(pageObj + ' 0 R');
+      });
+      objs[2] = '<< /Type /Pages /Kids [' + kids.join(' ') + '] /Count ' + kids.length + ' >>';
+      var out = '%PDF-1.4\n%\xE2\xE3\xCF\xD3\n', offsets = [];
+      for (var k = 1; k < objs.length; k++) { offsets[k] = out.length; out += k + ' 0 obj\n' + objs[k] + '\nendobj\n'; }
+      var xref = out.length;
+      out += 'xref\n0 ' + objs.length + '\n0000000000 65535 f \n';
+      for (var k2 = 1; k2 < objs.length; k2++) out += String(offsets[k2]).padStart(10, '0') + ' 00000 n \n';
+      out += 'trailer\n<< /Size ' + objs.length + ' /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF';
+      var bytes = new Uint8Array(out.length);
+      for (var b = 0; b < out.length; b++) bytes[b] = out.charCodeAt(b) & 255;
+      return bytes;
+    }
+    window.shareInventoryPdf = function() {
+      closeShareChoice();
+      if (!lastShownInventory.length) { alert('Nothing in the list to share. Change the filters first.'); return; }
+      var name = (activeCompany.indexOf('Crosshill') !== -1 ? 'Crosshill' : 'CIM') + '-Inventory-' + localToday() + '.pdf';
+      var blob = new Blob([buildInventoryPdf()], { type: 'application/pdf' });
+      var file = null;
+      try { file = new File([blob], name, { type: 'application/pdf' }); } catch (e) {}
+      if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+        navigator.share({ files: [file], title: activeCompany + ' inventory' }).catch(function(){});
+        return;
+      }
+      // can't share files here: save it instead
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function(){ URL.revokeObjectURL(a.href); }, 5000);
+    };
+    window.openShareChoice = function() {
+      if (!lastShownInventory.length) { alert('Nothing in the list to share. Change the filters first.'); return; }
+      document.getElementById('invShareCount').innerText = lastShownInventory.length + ' pack' + (lastShownInventory.length === 1 ? '' : 's') + ' • ' + invFilterText();
+      document.getElementById('invShareModal').style.display = 'flex';
+    };
+    window.closeShareChoice = function() { document.getElementById('invShareModal').style.display = 'none'; };
+
     window.shareInventoryList = function() {
+      closeShareChoice();
       var rows = lastShownInventory.map(invRow);
       if (!rows.length) { alert('Nothing in the list to share. Change the filters first.'); return; }
       var totPcs = lastShownInventory.reduce(function(a, i){ return a + (isBfOnly(i) ? 0 : (parseInt(i.pieces) || 0)); }, 0);
