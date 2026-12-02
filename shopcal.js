@@ -581,7 +581,7 @@
 
   function lineDesc(it) {
     if (it.isCustomMoulding) return it.pieces + (it.unit === 'LF' ? ' LF ' : ' pcs ') + (it.dims || '') + ' ' + lineProfile(it) + ' (custom moulding)';
-    var dim = it.thickness + '"×' + (parseFloat(it.width) === 0 ? 'RW' : it.width + '"') + '×' + (parseFloat(it.length) === 0 ? 'RL' : it.length + "'");
+    var dim = it.thickness + '"×' + (parseFloat(it.width) === 0 ? 'RW' : it.width + '"') + '×' + (parseFloat(it.length) === 0 ? ((it.lenMin && it.lenMax) ? 'RL ' + it.lenMin + '–' + it.lenMax + "'" : 'RL') : it.length + "'");
     var qty = it.bfOnly ? (it.pieces + ' BF') : (it.pieces + ' pcs');
     return qty + ' ' + dim + ' ' + lineProfile(it);
   }

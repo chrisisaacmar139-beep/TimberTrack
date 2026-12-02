@@ -529,6 +529,12 @@
             <button type="button" onclick="setDrawerLength(16)" data-val="16" class="len-btn py-1 text-xs font-bold rounded-lg border border-slate-300 transition">16'</button>
             <button type="button" onclick="setDrawerLength(0)" data-val="0" class="len-btn py-1 text-xs font-bold rounded-lg border border-slate-300 transition">RL</button>
           </div>
+          <div id="rlRangeWrap" class="hidden flex items-center gap-2 text-xs font-bold text-amber-800">
+            <span class="uppercase">Lengths from</span>
+            <select id="drawerLenMin" class="flex-1 bg-white border border-slate-300 rounded-lg px-2 py-1.5 text-xs font-mono font-bold text-amber-700"><option value="">—</option><option value="6">6'</option><option value="8">8'</option><option value="10">10'</option><option value="12">12'</option><option value="14">14'</option><option value="16">16'</option></select>
+            <span class="uppercase">to</span>
+            <select id="drawerLenMax" class="flex-1 bg-white border border-slate-300 rounded-lg px-2 py-1.5 text-xs font-mono font-bold text-amber-700"><option value="">—</option><option value="6">6'</option><option value="8">8'</option><option value="10">10'</option><option value="12">12'</option><option value="14">14'</option><option value="16">16'</option></select>
+          </div>
         </div>
 
         <!-- Pieces & Notes -->
@@ -2027,7 +2033,7 @@
           var roughPcPrice = singlePieceBF * rateInfo.rough;
           var milledPcPrice = singlePieceBF * rateInfo.milled;
 
-          var dimString = item.thickness + '" × ' + (item.width === 0 ? 'RW' : item.width + '"') + ' × ' + (item.length === 0 ? 'RL' : item.length + "'");
+          var dimString = item.thickness + '" × ' + (item.width === 0 ? 'RW' : item.width + '"') + ' × ' + (item.length === 0 ? rlText(item) : item.length + "'");
           var displayStage = getDisplayStage(item);
           var isRough = (item.stage === "Rough");
 
@@ -2342,6 +2348,7 @@
 
     window.setDrawerLength = function(v) { 
       document.getElementById('drawerLength').value = v; 
+      document.getElementById('rlRangeWrap').classList.toggle('hidden', parseFloat(v) !== 0 || v === '');
       updateDimensionButtonHighlights(document.getElementById('drawerThickness').value, document.getElementById('drawerWidth').value, v);
       recalcDrawerBF(); 
     };
@@ -2354,7 +2361,9 @@
       return inventory.filter(function(i){ return (i.mixOf || '') === groupId; })
         .sort(function(a, b){ return a.id < b.id ? -1 : (a.id > b.id ? 1 : 0); });
     }
-    function packDims(i) { return i.thickness + '" × ' + (i.width === 0 ? 'RW' : i.width + '"') + ' × ' + (i.length === 0 ? 'RL' : i.length + "'"); }
+    // Random length, with its range when known: "RL 6–10'"
+    function rlText(i) { return (i && i.lenMin && i.lenMax) ? 'RL ' + i.lenMin + '–' + i.lenMax + "'" : 'RL'; }
+    function packDims(i) { return i.thickness + '" × ' + (i.width === 0 ? 'RW' : i.width + '"') + ' × ' + (i.length === 0 ? rlText(i) : i.length + "'"); }
     function renderDrawerSizes() {
       var sel = function(list, val, unit, k, f) {
         return '<select onchange="setDrawerSize(' + k + ',\'' + f + '\',this.value)" class="w-full bg-white border border-slate-300 rounded-lg px-1.5 py-1.5 text-xs font-mono font-bold text-amber-700">' +
@@ -2407,6 +2416,8 @@
 
     window.openEntryDrawer = function() {
       drawerExtras = []; renderDrawerSizes(); setDrawerMixNote(null);
+      document.getElementById('drawerLenMin').value = ''; document.getElementById('drawerLenMax').value = '';
+      document.getElementById('rlRangeWrap').classList.add('hidden');
       var d = document.getElementById('drawerOverlay');
       if (d) d.style.display = 'flex';
       document.getElementById('drawerEditId').value = "";
@@ -2556,6 +2567,8 @@
         thickness: parseFloat(document.getElementById('drawerThickness').value) || 1,
         width: parseFloat(document.getElementById('drawerWidth').value) || 0,
         length: parseFloat(document.getElementById('drawerLength').value) || 0,
+        lenMin: (parseFloat(document.getElementById('drawerLength').value) || 0) === 0 ? (parseInt(document.getElementById('drawerLenMin').value) || 0) : 0,
+        lenMax: (parseFloat(document.getElementById('drawerLength').value) || 0) === 0 ? (parseInt(document.getElementById('drawerLenMax').value) || 0) : 0,
         pieces: p,
         bfOnly: drawerBfOnly,
         location: document.getElementById('drawerLocation').value.trim() || "Shop",
@@ -2575,7 +2588,7 @@
             (!isAirDried ? ('<div class="text-sm font-mono font-bold mt-1">MC: ' + tempItem.moisture + '</div>') : '') + 
           '</div>' +
         '</div>' +
-        '<div class="tag-dim-heading font-black font-mono my-2">' + tempItem.thickness + '" × ' + (tempItem.width===0?'RW':tempItem.width+'"') + ' × ' + (tempItem.length===0?'RL':tempItem.length+"'") + '</div>' +
+        '<div class="tag-dim-heading font-black font-mono my-2">' + tempItem.thickness + '" × ' + (tempItem.width===0?'RW':tempItem.width+'"') + ' × ' + (tempItem.length===0?rlText(tempItem):tempItem.length+"'") + '</div>' +
         '<div class="grid grid-cols-2 gap-4 border-t-2 border-b-2 border-black py-2">' +
           (isBfOnly(tempItem) ? '<div><div class="text-xs uppercase font-bold text-gray-600">Pieces</div><div class="text-3xl font-black font-mono">—</div></div>' : '<div><div class="text-xs uppercase font-bold text-gray-600">Total Pieces</div><div class="text-3xl font-black font-mono">' + tempItem.pieces + ' PCS</div></div>') +
           '<div><div class="text-xs uppercase font-bold text-gray-600">Total BF' + ((!isBfOnly(tempItem) && (tempItem.width===0||tempItem.length===0))?' (EST)':'') + '</div><div class="text-3xl font-black font-mono">' + bf.toFixed(1) + ' BF</div></div>' +
@@ -2614,6 +2627,8 @@
 
       var p = parseInt(document.getElementById('drawerPieces').value);
       var saveBfOnly = (parseFloat(document.getElementById('drawerWidth').value) === 0 || parseFloat(document.getElementById('drawerLength').value) === 0);
+      var lmn = parseInt(document.getElementById('drawerLenMin').value) || 0, lmx = parseInt(document.getElementById('drawerLenMax').value) || 0;
+      if ((parseFloat(document.getElementById('drawerLength').value) || 0) === 0 && lmn && lmx && lmn > lmx) { alert('The length range goes from the shorter to the longer length (e.g. 6\' to 10\').'); return; }
       var zeroId = document.getElementById('drawerEditId').value.trim();
       if (zeroId && p === 0) {   // used up: take it off the stock list
         if (!confirm('0 ' + (saveBfOnly ? 'BF' : 'pieces') + ' left — take pack ' + zeroId + ' off the stock list?')) return;
@@ -2666,6 +2681,8 @@
         thickness: parseFloat(document.getElementById('drawerThickness').value) || 1,
         width: parseFloat(document.getElementById('drawerWidth').value) || 0,
         length: parseFloat(document.getElementById('drawerLength').value) || 0,
+        lenMin: (parseFloat(document.getElementById('drawerLength').value) || 0) === 0 ? (parseInt(document.getElementById('drawerLenMin').value) || 0) : 0,
+        lenMax: (parseFloat(document.getElementById('drawerLength').value) || 0) === 0 ? (parseInt(document.getElementById('drawerLenMax').value) || 0) : 0,
         pieces: p,
         bfOnly: saveBfOnly,
         originalPieces: (existing && !!existing.bfOnly === saveBfOnly) ? (existing.originalPieces || p) : p,
@@ -2823,6 +2840,9 @@
       document.getElementById('drawerThickness').value = item.thickness;
       document.getElementById('drawerWidth').value = item.width;
       document.getElementById('drawerLength').value = item.length;
+      document.getElementById('drawerLenMin').value = item.lenMin || '';
+      document.getElementById('drawerLenMax').value = item.lenMax || '';
+      document.getElementById('rlRangeWrap').classList.toggle('hidden', item.length !== 0);
       updateDimensionButtonHighlights(item.thickness, item.width, item.length);
 
       if ((item.width === 0 || item.length === 0) && !isBfOnly(item)) {
@@ -2907,7 +2927,7 @@
             (!isAirDried ? ('<div class="text-sm font-mono font-bold mt-1">MC: ' + moistureDisplay + '</div>') : '') + 
           '</div>' +
         '</div>' +
-        '<div class="tag-dim-heading font-black font-mono my-2">' + item.thickness + '" × ' + (item.width===0?'RW':item.width+'"') + ' × ' + (item.length===0?'RL':item.length+"'") + '</div>' +
+        '<div class="tag-dim-heading font-black font-mono my-2">' + item.thickness + '" × ' + (item.width===0?'RW':item.width+'"') + ' × ' + (item.length===0?rlText(item):item.length+"'") + '</div>' +
         '<div class="grid grid-cols-2 gap-4 border-t-2 border-b-2 border-black py-2">' +
           (isBfOnly(item) ? '<div><div class="text-xs uppercase font-bold text-gray-600">Pieces</div><div class="text-3xl font-black font-mono">—</div></div>' : '<div><div class="text-xs uppercase font-bold text-gray-600">Total Pieces</div><div class="text-3xl font-black font-mono">' + item.pieces + ' PCS</div></div>') +
           '<div><div class="text-xs uppercase font-bold text-gray-600">Total BF' + ((!isBfOnly(item) && (item.width===0||item.length===0))?' (EST)':'') + '</div><div class="text-3xl font-black font-mono">' + bf.toFixed(1) + ' BF</div></div>' +
@@ -3330,7 +3350,7 @@
         if (packMatchesPoFilter(item, f)) { count++; return true; }
         return item.id === keepId;
       }).map(function(item) {
-        var dim = item.thickness + '"×' + (item.width===0?'RW':item.width+'"') + '×' + (item.length===0?'RL':item.length+"'");
+        var dim = item.thickness + '"×' + (item.width===0?'RW':item.width+'"') + '×' + (item.length===0?rlText(item):item.length+"'");
         var displayStage = getDisplayStage(item);
         var coBadge = item.company === "Crosshill Sawmill" ? "[Crosshill] " : "[CIM] ";
         var dryingPill = item.dryingMethod === "Air Dried" ? "[AD] " : "[KD] ";
@@ -3875,6 +3895,8 @@
             thickness: pack.thickness,
             width: pack.width,
             length: pack.length,
+            lenMin: pack.lenMin || 0,
+            lenMax: pack.lenMax || 0,
             pieces: pcsNeeded,
             bfOnly: isBfOnly(pack),
             rate: rate,
@@ -4382,7 +4404,7 @@
     // One description of a PO line, used on cards, prints, email and labels
     function poLineDims(it) {
       if (it.isCustomMoulding) return it.dims || 'Custom moulding';
-      return it.thickness + '"×' + (it.width === 0 ? 'RW' : it.width + '"') + '×' + (it.length === 0 ? 'RL' : it.length + "'");
+      return it.thickness + '"×' + (it.width === 0 ? 'RW' : it.width + '"') + '×' + (it.length === 0 ? rlText(it) : it.length + "'");
     }
     function poLineUnit(it) {
       if (it.isCustomMoulding) return it.unit === 'LF' ? 'LF' : 'pcs';
