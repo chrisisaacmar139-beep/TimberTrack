@@ -302,9 +302,10 @@
             <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Grade Filter</span>
             <span id="activeGradeLabel" class="text-xs font-mono font-bold text-amber-700">All Grades</span>
           </div>
-          <div class="flex flex-wrap gap-0.5 sm:gap-1 [&>button]:flex-auto [&>button]:px-1 [&>button]:text-[0.6875rem] sm:[&>button]:text-xs" id="gradeFilterContainer">
+          <div class="grid grid-cols-4 auto-rows-fr gap-0.5 sm:gap-1 [&>button]:px-1 [&>button]:leading-tight [&>button]:text-[0.6875rem] sm:[&>button]:text-xs" id="gradeFilterContainer">
             <button type="button" onclick="setGradeFilter('ALL')" id="gb-ALL" class="py-1 text-xs font-bold rounded-lg bg-amber-500 text-white shadow">All</button>
             <button type="button" onclick="setGradeFilter('COMMON')" id="gb-COMMON" class="py-1 text-xs font-bold rounded-lg bg-slate-100 text-slate-700 hover:text-slate-900 border border-slate-200">Knotty</button>
+            <button type="button" onclick="setGradeFilter('PKNOTTY')" id="gb-PKNOTTY" class="py-1 text-xs font-bold rounded-lg bg-slate-100 text-slate-700 hover:text-slate-900 border border-slate-200">Premium Knotty</button>
             <button type="button" onclick="setGradeFilter('CLEAR')" id="gb-CLEAR" class="py-1 text-xs font-bold rounded-lg bg-slate-100 text-slate-700 hover:text-slate-900 border border-slate-200">Premium</button>
             <button type="button" onclick="setGradeFilter('MILLRUN')" id="gb-MILLRUN" class="py-1 text-xs font-bold rounded-lg bg-slate-100 text-slate-700 hover:text-slate-900 border border-slate-200">Millrun</button>
             <button type="button" onclick="setGradeFilter('BARN')" id="gb-BARN" class="py-1 text-xs font-bold rounded-lg bg-slate-100 text-slate-700 hover:text-slate-900 border border-slate-200">Barn</button>
@@ -414,6 +415,7 @@
             <select id="drawerGrade" onchange="recalcDrawerBF()" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-amber-700 focus:outline-none focus:border-amber-500">
               <option value="" disabled selected>-- Select Grade --</option>
               <option value="Knotty">Knotty (Green)</option>
+              <option value="Premium Knotty">Premium Knotty (Teal)</option>
               <option value="Premium">Premium (Yellow)</option>
               <option value="Millrun">Millrun (Purple)</option>
               <option value="Barn Board">Barn Board (Stone)</option>
@@ -935,8 +937,9 @@
             <span class="font-bold text-slate-600 uppercase">Select Grade to Edit Width Rates:</span>
             <span id="activePricingPartIndicator" class="font-mono font-bold text-orange-700">Kiln Dried Rates</span>
           </div>
-          <div class="grid grid-cols-6 gap-1 text-[0.6875rem] font-bold" id="pricingGradePillBar">
+          <div class="grid grid-cols-4 gap-1 text-[0.6875rem] font-bold" id="pricingGradePillBar">
             <button type="button" onclick="switchPricingGradeTab('1&2 Common')" id="pgTab_12" class="py-1.5 rounded-lg bg-emerald-600 text-white shadow">Knotty</button>
+            <button type="button" onclick="switchPricingGradeTab('Premium Knotty')" id="pgTab_PKnotty" class="py-1.5 rounded-lg bg-slate-100 text-slate-700 border border-slate-200">Premium Knotty</button>
             <button type="button" onclick="switchPricingGradeTab('Clear')" id="pgTab_Clear" class="py-1.5 rounded-lg bg-slate-100 text-slate-700 border border-slate-200">Premium</button>
             <button type="button" onclick="switchPricingGradeTab('Millrun')" id="pgTab_Millrun" class="py-1.5 rounded-lg bg-slate-100 text-slate-700 border border-slate-200">Millrun</button>
             <button type="button" onclick="switchPricingGradeTab('Barn Board')" id="pgTab_BarnBoard" class="py-1.5 rounded-lg bg-slate-100 text-slate-700 border border-slate-200">Barn Board</button>
@@ -1353,6 +1356,7 @@
 
     function getGradeKey(grade) {
       var g = (grade || "").toLowerCase();
+      if (g.includes("premium knotty") || g.includes("prem. knotty")) return "PKNOTTY";
       if (g.includes("knotty") || g.includes("1&2") || g.includes("common")) return "COMMON";
       if (g.includes("premium") || g.includes("clear") || g.includes("select")) return "CLEAR";
       if (g.includes("millrun")) return "MILLRUN";
@@ -1529,7 +1533,7 @@
       var partKey = (dryingMethod === "Air Dried") ? "AD" : "KD";
       // Price lists are stored under the old names; Knotty = "1&2 Common", Premium = "Clear"
       var gk = getGradeKey(grade || "Knotty");
-      var g = gk === "COMMON" ? "1&2 Common" : (gk === "CLEAR" ? "Clear" : grade);
+      var g = gk === "COMMON" ? "1&2 Common" : (gk === "CLEAR" ? "Clear" : (gk === "PKNOTTY" ? "Premium Knotty" : grade));
       var wStr = (width === 0 || width === "0" || width === "RW") ? "RW" : String(Math.round(parseFloat(width) || 6));
 
       var partObj = (appConfig.matrixRates && appConfig.matrixRates[partKey]) || DEFAULT_CONFIG.matrixRates[partKey];
@@ -1541,7 +1545,9 @@
 
     function getGradeBadgeHtml(grade) {
       var g = (grade || "").toLowerCase();
-      if (g.includes("knotty") || g.includes("1&2") || g.includes("common")) {
+      if (g.includes("premium knotty")) {
+        return '<span class="inline-block px-2.5 py-0.5 rounded text-[0.6875rem] font-bold uppercase tracking-wider bg-teal-100 text-teal-800 border border-teal-300 shadow-sm">' + grade + '</span>';
+      } else if (g.includes("knotty") || g.includes("1&2") || g.includes("common")) {
         return '<span class="inline-block px-2.5 py-0.5 rounded text-[0.6875rem] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-300 shadow-sm">' + grade + '</span>';
       } else if (g.includes("premium") || g.includes("clear") || g.includes("select")) {
         return '<span class="inline-block px-2.5 py-0.5 rounded text-[0.6875rem] font-bold uppercase tracking-wider bg-amber-100 text-amber-800 border border-amber-300 shadow-sm">' + grade + '</span>';
@@ -1598,6 +1604,7 @@
 
     function getGradeRank(grade) {
       var g = (grade || "").toLowerCase();
+      if (g.includes("premium knotty")) return 1.5;
       if (g.includes("knotty") || g.includes("1&2") || g.includes("common")) return 1;
       if (g.includes("premium") || g.includes("clear") || g.includes("select")) return 2;
       if (g.includes("millrun")) return 3;
@@ -2121,9 +2128,9 @@
 
     window.setGradeFilter = function(g) {
       currentGradeFilter = g;
-      var names = { ALL: 'All Grades', COMMON: 'Knotty', CLEAR: 'Premium', MILLRUN: 'Millrun', BARN: 'Barn Board', LOW: 'Low Grade', STAIN: 'Stain' };
+      var names = { ALL: 'All Grades', COMMON: 'Knotty', PKNOTTY: 'Premium Knotty', CLEAR: 'Premium', MILLRUN: 'Millrun', BARN: 'Barn Board', LOW: 'Low Grade', STAIN: 'Stain' };
       document.getElementById('activeGradeLabel').innerText = names[g] || g;
-      ["ALL", "COMMON", "CLEAR", "MILLRUN", "BARN", "LOW", "STAIN"].forEach(function(val) {
+      ["ALL", "COMMON", "PKNOTTY", "CLEAR", "MILLRUN", "BARN", "LOW", "STAIN"].forEach(function(val) {
         var el = document.getElementById('gb-' + val);
         if (el) {
           el.className = val === g ? 'py-1 text-xs font-bold rounded-lg bg-amber-500 text-white shadow' : 'py-1 text-xs font-bold rounded-lg bg-slate-100 text-slate-700 hover:text-slate-900 border border-slate-200';
@@ -3188,7 +3195,7 @@
       return html;
     }
 
-    var PO_GRADE_NAMES = { COMMON: "Knotty", CLEAR: "Premium", MILLRUN: "Millrun", BARN: "Barn Board", LOW: "Low Grade", STAIN: "Stain" };
+    var PO_GRADE_NAMES = { COMMON: "Knotty", PKNOTTY: "Premium Knotty", CLEAR: "Premium", MILLRUN: "Millrun", BARN: "Barn Board", LOW: "Low Grade", STAIN: "Stain" };
 
     // Sets a PO line's $/BF from its grade, drying, width and target profile.
     // Rough target = rough price; any other profile = milled price.
@@ -3292,8 +3299,8 @@
             '</div>' +
             '<div class="mb-1.5">' +
               '<div class="text-[0.625rem] font-semibold text-slate-500 uppercase tracking-wider mb-0.5">Grade</div>' +
-              '<div class="po-filter-grade flex gap-0.5 [&>button]:flex-auto [&>button]:text-[0.6875rem] [&>button]:px-1">' +
-                '<button type="button" data-val="ALL" onclick="setPoPackFilter(\'' + rowId + '\', \'grade\', \'ALL\')" class="py-1 text-xs font-bold rounded-lg bg-amber-500 text-white shadow">All</button><button type="button" data-val="COMMON" onclick="setPoPackFilter(\'' + rowId + '\', \'grade\', \'COMMON\')" class="py-1 text-xs font-bold rounded-lg bg-slate-100 text-slate-700 border border-slate-200">Knotty</button><button type="button" data-val="CLEAR" onclick="setPoPackFilter(\'' + rowId + '\', \'grade\', \'CLEAR\')" class="py-1 text-xs font-bold rounded-lg bg-slate-100 text-slate-700 border border-slate-200">Premium</button><button type="button" data-val="MILLRUN" onclick="setPoPackFilter(\'' + rowId + '\', \'grade\', \'MILLRUN\')" class="py-1 text-xs font-bold rounded-lg bg-slate-100 text-slate-700 border border-slate-200">Mill</button><button type="button" data-val="BARN" onclick="setPoPackFilter(\'' + rowId + '\', \'grade\', \'BARN\')" class="py-1 text-xs font-bold rounded-lg bg-slate-100 text-slate-700 border border-slate-200">Barn</button><button type="button" data-val="LOW" onclick="setPoPackFilter(\'' + rowId + '\', \'grade\', \'LOW\')" class="py-1 text-xs font-bold rounded-lg bg-slate-100 text-slate-700 border border-slate-200">Low</button><button type="button" data-val="STAIN" onclick="setPoPackFilter(\'' + rowId + '\', \'grade\', \'STAIN\')" class="py-1 text-xs font-bold rounded-lg bg-slate-100 text-slate-700 border border-slate-200">Stain</button>' +
+              '<div class="po-filter-grade grid grid-cols-4 auto-rows-fr gap-0.5 [&>button]:text-[0.6875rem] [&>button]:px-1 [&>button]:leading-tight">' +
+                '<button type="button" data-val="ALL" onclick="setPoPackFilter(\'' + rowId + '\', \'grade\', \'ALL\')" class="py-1 text-xs font-bold rounded-lg bg-amber-500 text-white shadow">All</button><button type="button" data-val="COMMON" onclick="setPoPackFilter(\'' + rowId + '\', \'grade\', \'COMMON\')" class="py-1 text-xs font-bold rounded-lg bg-slate-100 text-slate-700 border border-slate-200">Knotty</button><button type="button" data-val="PKNOTTY" onclick="setPoPackFilter(\'' + rowId + '\', \'grade\', \'PKNOTTY\')" class="py-1 text-xs font-bold rounded-lg bg-slate-100 text-slate-700 border border-slate-200">Prem. Knotty</button><button type="button" data-val="CLEAR" onclick="setPoPackFilter(\'' + rowId + '\', \'grade\', \'CLEAR\')" class="py-1 text-xs font-bold rounded-lg bg-slate-100 text-slate-700 border border-slate-200">Premium</button><button type="button" data-val="MILLRUN" onclick="setPoPackFilter(\'' + rowId + '\', \'grade\', \'MILLRUN\')" class="py-1 text-xs font-bold rounded-lg bg-slate-100 text-slate-700 border border-slate-200">Millrun</button><button type="button" data-val="BARN" onclick="setPoPackFilter(\'' + rowId + '\', \'grade\', \'BARN\')" class="py-1 text-xs font-bold rounded-lg bg-slate-100 text-slate-700 border border-slate-200">Barn</button><button type="button" data-val="LOW" onclick="setPoPackFilter(\'' + rowId + '\', \'grade\', \'LOW\')" class="py-1 text-xs font-bold rounded-lg bg-slate-100 text-slate-700 border border-slate-200">Low</button><button type="button" data-val="STAIN" onclick="setPoPackFilter(\'' + rowId + '\', \'grade\', \'STAIN\')" class="py-1 text-xs font-bold rounded-lg bg-slate-100 text-slate-700 border border-slate-200">Stain</button>' +
               '</div>' +
             '<div class="po-grade-warning hidden mb-1.5 px-2 py-1.5 rounded-lg bg-rose-50 border border-rose-300 text-rose-700 text-xs font-bold">⚠️ Pick a Grade above so the price can be set.</div>' +
             '</div>' +
@@ -3325,6 +3332,7 @@
               '<label class="block text-[0.625rem] uppercase font-bold text-slate-500">Grade</label>' +
               '<select class="po-cust-grade w-full bg-white border border-slate-300 rounded p-1 text-xs font-bold" onchange="updatePoRowRate(\'' + rowId + '\')">' +
                 '<option value="Knotty">Knotty</option>' +
+                '<option value="Premium Knotty">Premium Knotty</option>' +
                 '<option value="Premium">Premium</option>' +
                 '<option value="Millrun">Millrun</option>' +
                 '<option value="Barn Board">Barn Board</option>' +
@@ -3501,7 +3509,7 @@
         pcsInput.value = pack ? Math.max(0, poPackLeftFor(pack, rowId)) : "";
         row.querySelector('.po-qty-label').innerText = isBfOnly(pack) ? 'BF Needed:' : 'Pcs Needed:';
         if (pack && (row.dataset.fGrade || 'ALL') === 'ALL') {
-          alert("Pick a Grade for this line (Knotty, Premium, Millrun, Barn, Low or Stain) so the price can be set.");
+          alert("Pick a Grade for this line (Knotty, Premium Knotty, Premium, Millrun, Barn, Low or Stain) so the price can be set.");
         }
       }
       applyMilledPack(rowId);
@@ -3615,7 +3623,7 @@
           }
         } else if (vId !== "CUSTOM_UNLINKED") {
           if ((rows[v].dataset.fGrade || 'ALL') === 'ALL') {
-            alert("Line " + (v + 1) + ": pick a Grade (Knotty, Premium, Millrun, Barn, Low or Stain) so the price is right.");
+            alert("Line " + (v + 1) + ": pick a Grade (Knotty, Premium Knotty, Premium, Millrun, Barn, Low or Stain) so the price is right.");
             return;
           }
           wantedByPack[vId] = (wantedByPack[vId] || 0) + vPcs;
@@ -4989,9 +4997,10 @@
       saveCurrentMatrixInputsToState();
       editPricingGrade = gradeName;
 
-      var gradeKeys = ["1&2 Common", "Clear", "Millrun", "Barn Board", "Low Grade", "Stain"];
+      var gradeKeys = ["1&2 Common", "Premium Knotty", "Clear", "Millrun", "Barn Board", "Low Grade", "Stain"];
       var tabIds = { 
         "1&2 Common": "pgTab_12", 
+        "Premium Knotty": "pgTab_PKnotty", 
         "Clear": "pgTab_Clear", 
         "Millrun": "pgTab_Millrun", 
         "Barn Board": "pgTab_BarnBoard", 
@@ -5037,6 +5046,9 @@
       if (heading) heading.innerText = partLabel + " — " + newGradeName(editPricingGrade) + " Width Rates";
 
       var targetMap = (appConfig.matrixRates && appConfig.matrixRates[editPricingDryingPart] && appConfig.matrixRates[editPricingDryingPart][editPricingGrade]) || {};
+      if (!Object.keys(targetMap).length && editPricingGrade === 'Premium Knotty') {   // not priced yet: start from Knotty
+        targetMap = (appConfig.matrixRates && appConfig.matrixRates[editPricingDryingPart] && appConfig.matrixRates[editPricingDryingPart]['1&2 Common']) || DEFAULT_CONFIG.matrixRates[editPricingDryingPart]['1&2 Common'];
+      }
 
       DEFAULT_WIDTHS.forEach(function(w) {
         var ratePair = targetMap[w] || { rough: 1.65, milled: 2.00 };
