@@ -1767,7 +1767,7 @@
     function invRow(item) {
       var held = parseInt(item.pendingPieces) || 0;
       return {
-        id: item.id,
+        id: packLabel(item.id),
         size: packDims(item).replace(/ × /g, '×'),
         what: (item.stage === 'Other' ? (item.stageDetail || 'Other') : getDisplayStage(item)) + ' • ' + (item.grade || '') + ' • ' + (item.dryingMethod === 'Air Dried' ? 'AD' : 'KD'),
         species: item.species || '',
@@ -2001,7 +2001,7 @@
 
         if (searchQuery.trim() !== '') {
           var dryingTag = (item.dryingMethod === 'Air Dried' ? 'air dried ad' : 'kiln dried kd');
-          var match = (item.id + " " + (item.mixOf||'') + " " + (item.grade||'') + " " + item.species + " " + dryingTag + " " + (item.stage||'') + " " + (item.stageDetail||'') + " " + item.location + " " + item.notes + " " + (item.customer||"")).toLowerCase();
+          var match = (item.id + " " + packLabel(item.id) + " " + (item.mixOf||'') + " " + (item.grade||'') + " " + item.species + " " + dryingTag + " " + (item.stage||'') + " " + (item.stageDetail||'') + " " + item.location + " " + item.notes + " " + (item.customer||"")).toLowerCase();
           if (match.indexOf(searchQuery.toLowerCase()) === -1) return false;
         }
         return true;
@@ -2052,7 +2052,7 @@
 
           return '<tr class="' + rowClass + '">' +
             '<td class="py-2.5 px-2 sm:px-3 align-top">' +
-              '<div class="font-mono font-black text-amber-800 text-sm">' + item.id + '</div>' +
+              '<div class="font-mono font-black text-amber-800 text-sm">' + packLabel(item.id) + '</div>' +
               mixPackHtml(item) +
               '<div class="text-[0.6875rem] text-slate-500">' + item.species + '</div>' +
               '<div class="mt-1 flex flex-wrap items-center gap-1.5">' +
@@ -2361,6 +2361,15 @@
       return inventory.filter(function(i){ return (i.mixOf || '') === groupId; })
         .sort(function(a, b){ return a.id < b.id ? -1 : (a.id > b.id ? 1 : 0); });
     }
+    // The first size of a mixed pack keeps the plain pack number as its record name, but shows as "-A"
+    // next to its "-B", "-C"... sizes.
+    function packLabel(id) {
+      if (!id) return id;
+      var isBase = inventory.some(function(i){ return i.mixOf === id; });
+      return isBase ? id + '-A' : id;
+    }
+    function lineLabel(it) { return (it.mixOf && it.mixOf === it.packId) ? it.packId + '-A' : packLabel(it.packId); }
+
     // Random length, with its range when known: "RL 6–10'"
     function rlText(i) { return (i && i.lenMin && i.lenMax) ? 'RL ' + i.lenMin + '–' + i.lenMax + "'" : 'RL'; }
     function packDims(i) { return i.thickness + '" × ' + (i.width === 0 ? 'RW' : i.width + '"') + ' × ' + (i.length === 0 ? rlText(i) : i.length + "'"); }
@@ -3354,7 +3363,7 @@
         var displayStage = getDisplayStage(item);
         var coBadge = item.company === "Crosshill Sawmill" ? "[Crosshill] " : "[CIM] ";
         var dryingPill = item.dryingMethod === "Air Dried" ? "[AD] " : "[KD] ";
-        return '<option value="' + escAttr(item.id) + '">' + coBadge + dryingPill + item.id + ' — ' + dim + ' (' + displayStage + ', ' + item.grade + ') [' + Math.max(0, item.pieces) + ' ' + qtyUnit(item) + (item._shared ? ' left after other lines' : ' avail') + ']</option>';
+        return '<option value="' + escAttr(item.id) + '">' + coBadge + dryingPill + packLabel(item.id) + ' — ' + dim + ' (' + displayStage + ', ' + item.grade + ') [' + Math.max(0, item.pieces) + ' ' + qtyUnit(item) + (item._shared ? ' left after other lines' : ' avail') + ']</option>';
       }).join('');
       buildPoPackOptions.lastCount = count;
       return html;
@@ -3897,6 +3906,7 @@
             length: pack.length,
             lenMin: pack.lenMin || 0,
             lenMax: pack.lenMax || 0,
+            mixOf: pack.mixOf || '',
             pieces: pcsNeeded,
             bfOnly: isBfOnly(pack),
             rate: rate,
@@ -4076,7 +4086,7 @@
           var anyShipped = (po.shipments || []).length > 0;
           var itemsHtml = items.map(function(it, li){
             var dim = poLineDims(it);
-            var source = it.isCustomMoulding ? '<span class="text-violet-700 font-bold">Custom moulding</span>' : (it.isUnlinked ? '<span class="text-sky-700 font-bold">Custom</span>' : '<span class="font-mono text-slate-500">' + it.packId + '</span>');
+            var source = it.isCustomMoulding ? '<span class="text-violet-700 font-bold">Custom moulding</span>' : (it.isUnlinked ? '<span class="text-sky-700 font-bold">Custom</span>' : '<span class="font-mono text-slate-500">' + lineLabel(it) + '</span>');
             return '<li class="flex items-start justify-between gap-2 py-1.5 border-b border-slate-100 last:border-0">' +
               '<div class="min-w-0">' +
                 '<div class="font-mono font-bold text-slate-900">' + it.pieces + ' ' + poLineUnit(it) + ' ' + dim + '</div>' +
@@ -5036,7 +5046,7 @@
       var itemsRows = po.items.map(function(it, idx) {
         var dimStr = poLineDims(it);
         var targetProf = it.targetProfile || it.sourceStage || 'Rough';
-        var tagBadge = it.isCustomMoulding ? '<span style="color:#6d28d9;font-weight:bold;">Custom Moulding</span>' : (it.isUnlinked ? '<span style="color:#0284c7;font-weight:bold;">Custom Order</span>' : it.packId);
+        var tagBadge = it.isCustomMoulding ? '<span style="color:#6d28d9;font-weight:bold;">Custom Moulding</span>' : (it.isUnlinked ? '<span style="color:#0284c7;font-weight:bold;">Custom Order</span>' : lineLabel(it));
 
         return '<tr style="border-bottom: 1px solid #cbd5e1;">' +
           '<td style="padding: 10px 8px; text-align: center; font-weight: bold;">' + (idx+1) + '</td>' +
