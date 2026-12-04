@@ -215,7 +215,7 @@
     function lineHtml(it, dry) {
       return '<div class="flex items-start justify-between gap-2 py-1.5 border-b border-slate-100 last:border-0">' +
         '<div class="min-w-0">' +
-          '<div class="text-sm font-bold text-slate-900"><span class="font-mono">' + (bfOnly(it) ? bf(it).toFixed(0) + ' BF' : (parseInt(it.pieces) || 0) + ' pcs') + '</span> ' + sizeText(it) + '</div>' +
+          '<div class="text-sm font-bold text-slate-900">' + (it.packNo ? '<span class="font-mono font-black text-amber-800">📦 ' + esc(it.packNo) + '</span> ' : '') + '<span class="font-mono">' + (bfOnly(it) ? bf(it).toFixed(0) + ' BF' : (parseInt(it.pieces) || 0) + ' pcs') + '</span> ' + sizeText(it) + '</div>' +
           '<div class="text-[0.6875rem] text-slate-500">' + esc(it.species || '') + ' • ' + bf(it).toFixed(0) + ' BF' + (dry ? ' • <b class="text-emerald-700">DRY</b>' : '') + '</div>' +
         '</div>' +
         (it.spokenFor ? '<span class="shrink-0 text-[0.6875rem] font-black px-2 py-1 rounded-lg bg-sky-100 text-sky-900 border border-sky-300">🔖 ' + esc(it.spokenFor) + '</span>'
@@ -271,7 +271,7 @@
       var dry = batches.filter(function (b) { return b.status === 'DRY'; }).filter(function (b) {
         if (!q) return true;
         var k = KILNS.find(function (x) { return x.id === b.kiln; });
-        var text = [(k ? k.name : ''), b.notes || '', isCustom(b) ? 'custom ' + ((b.custom || {}).customer || '') + ' ' + ((b.custom || {}).desc || '') : ''].concat((b.items || []).map(function (it) { return [it.species, it.spokenFor, sizeText(it), '1x' + it.width, it.width + 'x' + it.length].join(' '); })).join(' ').toLowerCase();
+        var text = [(k ? k.name : ''), b.notes || '', isCustom(b) ? 'custom ' + ((b.custom || {}).customer || '') + ' ' + ((b.custom || {}).desc || '') : ''].concat((b.items || []).map(function (it) { return [it.packNo || '', it.species, it.spokenFor, sizeText(it), '1x' + it.width, it.width + 'x' + it.length].join(' '); })).join(' ').toLowerCase();
         return text.indexOf(q) !== -1;
       }).sort(function (a, b) { return (b.dateOut || '') < (a.dateOut || '') ? -1 : ((b.dateOut || '') > (a.dateOut || '') ? 1 : 0); });
       document.getElementById('dryList').innerHTML = dry.length ? dry.map(function (b) {
@@ -329,6 +329,7 @@
       return '<div class="bg-white rounded-xl border border-slate-200 p-3 space-y-2" data-line="' + i + '">' +
         '<div class="flex items-center justify-between"><span class="text-xs font-black text-slate-500 uppercase">Lumber ' + (i + 1) + '</span>' +
         '<button type="button" onclick="removeLine(' + i + ')" class="text-xs font-bold text-rose-600 px-2 py-1 rounded-lg border border-slate-200">Remove</button></div>' +
+        '<label class="block text-[0.6875rem] font-bold text-slate-500 uppercase">📦 Pack # <span class="normal-case font-semibold text-slate-400">(optional)</span><input type="text" data-f="packNo" value="' + esc(it.packNo || '') + '" oninput="readLines()" placeholder="Leave blank if none" autocapitalize="characters" class="' + cls + ' font-mono" /></label>' +
         dimBox(1, 'Thickness', 'thickness', '0.125', THICKS, 'grid-cols-6') +
         dimBox(2, 'Width', 'width', '0.125', WIDTH_BTNS, 'grid-cols-6', parseFloat(it.width) === 0 ? '<span class="text-[0.6875rem] font-mono text-amber-700">(RW: enter board feet below)</span>' : '') +
         dimBox(3, 'Length', 'length', '0.5', LEN_BTNS, 'grid-cols-7', parseFloat(it.length) === 0 ? '<span class="text-[0.6875rem] font-mono text-amber-700">(RL: enter board feet below)</span>' : '') +
@@ -380,7 +381,7 @@
         if (!it) return;
         row.querySelectorAll('[data-f]').forEach(function (el) {
           var f = el.getAttribute('data-f');
-          it[f] = (f === 'species' || f === 'spokenFor') ? el.value.trim() : (el.value === '' ? '' : parseFloat(el.value));
+          it[f] = (f === 'species' || f === 'spokenFor' || f === 'packNo') ? el.value.trim() : (el.value === '' ? '' : parseFloat(el.value));
         });
       });
       updateTotals();
@@ -396,7 +397,7 @@
     window.addLine = function () {
       readLines();
       var last = edBatch.items[edBatch.items.length - 1];
-      edBatch.items.push({ id: uid('L'), species: last ? last.species : 'Eastern White Pine', thickness: last ? last.thickness : 1, width: last ? last.width : 6, length: last ? last.length : 12, pieces: '', bfIn: '', spokenFor: '' });
+      edBatch.items.push({ id: uid('L'), species: last ? last.species : 'Eastern White Pine', thickness: last ? last.thickness : 1, width: last ? last.width : 6, length: last ? last.length : 12, pieces: '', bfIn: '', spokenFor: '', packNo: '' });
       renderLines();
       var rows = document.querySelectorAll('#edLines [data-line]');
       var pcs = rows[rows.length - 1].querySelector('[data-f=pieces]') || rows[rows.length - 1].querySelector('[data-f=bfIn]');
